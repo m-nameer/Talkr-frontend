@@ -798,10 +798,45 @@
       }
 
       startBtn.disabled = true;
-      startBtn.textContent = 'Generating Code...';
+      startBtn.textContent = 'Checking...';
       userID = whatsappNumber;
 
       try {
+        // First check if user exists
+        const userCheckResponse = await fetch(`${BACKEND_URL}/api/user-register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userID, whatsappNumber })
+        });
+
+        const userCheckResult = await userCheckResponse.json();
+        
+        if (userCheckResult.success) {
+          // User doesn't exist, proceed with verification code generation
+          await generateAndRegisterVerificationCode(whatsappNumber);
+        } else if (userCheckResult.message === 'userExists') {
+          // User exists, show confirmation step
+          showStep('userExists');
+          startBtn.disabled = false;
+          startBtn.textContent = 'Continue';
+        } else {
+          showStatus(`Error: ${userCheckResult.message}`, 'error');
+          startBtn.disabled = false;
+          startBtn.textContent = 'Continue';
+        }
+      } catch (error) {
+        showStatus(`Network error: ${error.message}`, 'error');
+        startBtn.disabled = false;
+        startBtn.textContent = 'Continue';
+      }
+    }
+
+    async function generateAndRegisterVerificationCode(whatsappNumber) {
+      const startBtn = document.getElementById('startBtn');
+      
+      try {
+        startBtn.textContent = 'Generating Code...';
+        
         // Generate verification code locally
         generatedCode = generateVerificationCode();
         
@@ -830,12 +865,12 @@
         } else {
           showStatus(`Error: ${result.error}`, 'error');
           startBtn.disabled = false;
-          startBtn.textContent = 'Send Verification Code';
+          startBtn.textContent = 'Continue';
         }
       } catch (error) {
         showStatus(`Network error: ${error.message}`, 'error');
         startBtn.disabled = false;
-        startBtn.textContent = 'Send Verification Code';
+        startBtn.textContent = 'Continue';
       }
     }
 
@@ -1145,26 +1180,27 @@
 
         const result = await response.json();
         if (result.success) {
-          showStatus('Previous data removed. Continuing with email...', 'success');
-          showStep(2);
+          showStatus('Previous data removed. Generating verification code...', 'success');
+          // After successful force registration, generate verification code
+          await generateAndRegisterVerificationCode(whatsappNumber);
         } else {
           showStatus(`Error: ${result.message}`, 'error');
           showStep(1);
           document.getElementById('startBtn').disabled = false;
-          document.getElementById('startBtn').textContent = 'Continue to Email';
+          document.getElementById('startBtn').textContent = 'Continue';
         }
       } catch (error) {
         showStatus(`Network error: ${error.message}`, 'error');
         showStep(1);
         document.getElementById('startBtn').disabled = false;
-        document.getElementById('startBtn').textContent = 'Continue to Email';
+        document.getElementById('startBtn').textContent = 'Continue';
       }
     }
 
     function cancelRegistration() {
       showStep(1);
       document.getElementById('startBtn').disabled = false;
-      document.getElementById('startBtn').textContent = 'Continue to Email';
+      document.getElementById('startBtn').textContent = 'Continue';
       document.getElementById('whatsappNumber').value = '';
       userID = '';
       showStatus('Registration cancelled', 'warning');
