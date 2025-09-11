@@ -799,32 +799,38 @@
 
       startBtn.disabled = true;
       startBtn.textContent = 'Checking...';
-      userID = whatsappNumber;
+      userID = whatsappNumber.replace('+', ''); // Remove + for userID as backend expects
 
       try {
-        // First check if user exists
+        // Check if user exists by attempting to register
         const userCheckResponse = await fetch(`${BACKEND_URL}/api/user-register`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userID, whatsappNumber })
+          body: JSON.stringify({ 
+            userID: userID, 
+            whatsappNumber: whatsappNumber 
+          })
         });
 
         const userCheckResult = await userCheckResponse.json();
+        console.log('User check result:', userCheckResult);
         
         if (userCheckResult.success) {
-          // User doesn't exist, proceed with verification code generation
+          // User was created successfully (didn't exist before)
+          showStatus('New user registered! Generating verification code...', 'success');
           await generateAndRegisterVerificationCode(whatsappNumber);
         } else if (userCheckResult.message === 'userExists') {
-          // User exists, show confirmation step
+          // User already exists, show confirmation step
           showStep('userExists');
           startBtn.disabled = false;
           startBtn.textContent = 'Continue';
         } else {
-          showStatus(`Error: ${userCheckResult.message}`, 'error');
+          showStatus(`Error: ${userCheckResult.message || userCheckResult.error}`, 'error');
           startBtn.disabled = false;
           startBtn.textContent = 'Continue';
         }
       } catch (error) {
+        console.error('Network error:', error);
         showStatus(`Network error: ${error.message}`, 'error');
         startBtn.disabled = false;
         startBtn.textContent = 'Continue';
@@ -836,9 +842,11 @@
       
       try {
         startBtn.textContent = 'Generating Code...';
+        console.log('Generating verification code for:', whatsappNumber);
         
         // Generate verification code locally
         generatedCode = generateVerificationCode();
+        console.log('Generated code:', generatedCode);
         
         // Register the verification request with backend
         const response = await fetch(`${BACKEND_URL}/api/register-verification`, {
@@ -851,6 +859,7 @@
         });
       
         const result = await response.json();
+        console.log('Register verification result:', result);
         
         if (result.success) {
           verificationId = result.verification_id;
@@ -868,6 +877,7 @@
           startBtn.textContent = 'Continue';
         }
       } catch (error) {
+        console.error('Generate verification error:', error);
         showStatus(`Network error: ${error.message}`, 'error');
         startBtn.disabled = false;
         startBtn.textContent = 'Continue';
@@ -1168,6 +1178,7 @@
 
     async function forceRegister() {
       const whatsappNumber = document.getElementById('whatsappNumber').value.trim();
+      const cleanUserID = whatsappNumber.replace('+', ''); // Remove + for userID
       
       try {
         showStatus('Removing previous registration...', 'warning');
@@ -1175,21 +1186,29 @@
         const response = await fetch(`${BACKEND_URL}/api/user-force-register`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userID, whatsappNumber })
+          body: JSON.stringify({ 
+            userID: cleanUserID, 
+            whatsappNumber: whatsappNumber 
+          })
         });
 
         const result = await response.json();
+        console.log('Force register result:', result);
+        
         if (result.success) {
           showStatus('Previous data removed. Generating verification code...', 'success');
+          // Update global userID
+          userID = cleanUserID;
           // After successful force registration, generate verification code
           await generateAndRegisterVerificationCode(whatsappNumber);
         } else {
-          showStatus(`Error: ${result.message}`, 'error');
+          showStatus(`Error: ${result.message || result.error}`, 'error');
           showStep(1);
           document.getElementById('startBtn').disabled = false;
           document.getElementById('startBtn').textContent = 'Continue';
         }
       } catch (error) {
+        console.error('Force register error:', error);
         showStatus(`Network error: ${error.message}`, 'error');
         showStep(1);
         document.getElementById('startBtn').disabled = false;
